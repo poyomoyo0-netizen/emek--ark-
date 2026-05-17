@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emek Çarkı</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(135deg, #1f4037, #99f2c8);
+    font-family: Arial, sans-serif;
+    color: white;
+    padding: 15px;
+    overflow-x: hidden;
+}
+
+h1 {
+    margin-top: 5px;
+    font-size: 28px;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+    text-align: center;
+}
+
+/* Bilgisayarda çarkı ve bilgi kutusunu yan yana getiren ana düzen */
+.main-layout {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 1100px;
+    gap: 40px;
+    margin-top: 25px;
+}
+
+#wheel-container {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    border: 6px solid white;
+}
+
+.pointer {
+    position: absolute;
+    top: -25px; 
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 28px solid #ff4757;
+    z-index: 15;
+    filter: drop-shadow(0px 4px 4px rgba(0,0,0,0.3));
+}
+
+.center-button {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 80px;
+    height: 80px;
+    background: #ff4757;
+    border: 4px solid white;
+    border-radius: 50%;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    user-select: none;
+    transition: 0.2s;
+}
+
+.center-button:hover {
+    background: #ff6b81;
+    transform: translate(-50%, -50%) scale(1.08);
+}
+
+/* YENİ: Dinamik Görünmeyen Emek Bilgi Kutusu */
+#info-box {
+    background: rgba(0, 0, 0, 0.45);
+    border: 2px dashed #99f2c8;
+    border-radius: 20px;
+    padding: 25px;
+    width: 100%;
+    max-width: 450px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    backdrop-filter: blur(10px);
+    transition: all 0.5s ease;
+}
+
+#info-box h2 {
+    font-size: 20px;
+    color: #feca57;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#info-content {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #f1f2f6;
+    font-style: italic;
+}
+
+#result {
+    margin-top: 30px;
+    font-size: 22px;
+    font-weight: bold;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 15px 25px;
+    border-radius: 20px;
+    border: 2px solid #feca57;
+    text-align: center;
+    width: 95%;
+    max-width: 530px;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+}
+
+/* Telefonlar için alt alta gelme ayarı (Responsive) */
+@media (max-width: 850px) {
+    .main-layout {
+        flex-direction: column;
+        gap: 30px;
+    }
+    #info-box {
+        max-width: 95%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎯 Emek Çarkı</h1>
+
+<div class="main-layout">
+    
+    <div id="wheel-container">
+        <div class="pointer"></div>
+        <div class="center-button" onclick="spin()">ÇEVİR</div>
+        <canvas id="wheel" width="600" height="600"></canvas>
+    </div>
+
+    <div id="info-box">
+        <h2>💡 Görünmeyen Emek Notu:</h2>
+        <div id="info-content">Ev işleri ve bakım emeği sadece fiziksel güç gerektirmez; planlama, takip ve organizasyon gibi büyük bir zihinsel yük (görünmeyen emek) barındırır. Çarkı çevirerek bu emeğin farkına varın!</div>
+    </div>
+
+</div>
+
+<div id="result">Çarkın Ortasındaki Butona Bas ve Emeğinin Karşılığını Al!</div>
+
+<script>
+const tasks = [
+    "Kapı kollarını silmek (7 PUAN)",
+    "Çöpleri atmak (13 PUAN)",
+    "Çamaşır katlamak (12 PUAN)",
+    "Çamaşır asmak (11 PUAN)",
+    "Mutfak çekmecelerini silmek (15 PUAN)",
+    "Buzdolabı içini yerleştirmek (20 PUAN)",
+    "Ayakkabılığı silmek (1 PUAN)",
+    "Toz almak (9 PUAN)",
+    "Oyuncakları toplamak (2 PUAN)",
+    "Çamaşırları yerleştirmek (16 PUAN)",
+    "Ütü yapmak (17 PUAN)",
+    "Bulaşık makinesini boşaltmak (10 PUAN)",
+    "Yerleri Silmek (8 PUAN)",
+    "Banyo Aynasını Silmek (3 PUAN)",
+    "Yüz Havlusunu Değiştirmek (4 PUAN)",
+    "Tuvalet Kağıdını Değiştirmek (5 PUAN)",
+    "Evi Süpürmek (18 PUAN)",
+    "Yatak Çarşaflarını Değiştirmek (19 PUAN)",
+    "Dolap Çekmecelerini Düzenlemek (6 PUAN)",
+    "Perdeleri Yıkamak (16 PUAN)"
+];
+
+// Her çark döndüğünde rastgele değişecek olan görünmeyen emek bilgileri
+const awarenessFacts = [
+    "Görünmeyen emek; evdeki deterjanın bitip bitmediğini takip etmek, fatura tarihlerini akılda tutmak ve yemek planı yapmaktır. Fiziksel değil, tamamen zihinsel bir yüktür.",
+    "Ev içi işlerin büyük bir kısmı rutin ve süreklidir. Bir gün yapılan temizlik, ertesi gün görünmez hale gelir ve sürekli tekrarlanması gerekir.",
+    "Dünya genelinde kadınlar, erkeklere oranla günde ortalama 3 kat daha fazla ücretsiz ev içi bakım ve temizlik emeği harcamaktadır.",
+    "Ev içi emeğin ekonomik bir karşılığı olmasa da, bu emek toplumsal yaşamın ve iş gücünün her gün yeniden üretime katılmasını sağlayan temel anahtardır.",
+    "Alışveriş listesi hazırlamak, evdeki giysilerin küçülüp küçülmediğini kontrol etmek gibi işler 'zihinsel emek' olarak adlandırılır ve genellikle fark edilmez.",
+    "Ev içi emeğin adil paylaşımı, aile bireyleri arasındaki mutluluğu artırır ve bireylerin kendilerine zaman ayırabilmesine olanak tanır.",
+    "Bakım emeği sadece temizliği değil; çocukların, yaşlıların ve evcil hayvanların duygusal ve fiziksel ihtiyaçlarının organize edilmesini de kapsar.",
+    "Ev işleri bittiğinde ev sadece 'normal' durumuna döner. Bu yüzden yapılan işler ancak yapılmadığı zaman (ev dağıldığında) görünür olur.",
+    "Görünmeyen emeği azaltmanın en etkili yolu, işleri sadece 'yardım etmek' olarak görmeyip, sorumluluğu baştan sona ortaklaşa paylaşmaktır.",
+    "Çamaşır makinesini çalıştırmak kolaydır; ancak çamaşırları renklerine göre ayırmak, asmak, katlamak ve doğru dolaplara yerleştirmek çok aşamalı bir emektir."
+];
+
+const baseColors = ["#ff6b6b", "#feca57", "#48dbfb", "#1dd1a1", "#5f27cd", "#ff9ff3", "#ff9f43", "#0abde3", "#10ac84", "#ee5253"];
+const colors = [];
+for(let i = 0; i < tasks.length; i++) {
+    colors.push(baseColors[i % baseColors.length]);
+}
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+const center = canvas.width / 2;
+const radius = center;
+const sliceAngle = (2 * Math.PI) / tasks.length;
+
+let rotation = 0;
+let isSpinning = false;
+let lastSelectedIndex = -1;
+
+function drawWheel(rot = 0) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    tasks.forEach((task, i) => {
+        const startAngle = i * sliceAngle + rot;
+        const endAngle = startAngle + sliceAngle;
+
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = colors[i];
+        ctx.fill();
+        
+        ctx.strokeStyle = "rgba(255,255,255,0.4)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(startAngle + sliceAngle / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "white";
+        ctx.font = "bold 14px Arial"; 
+        
+        let displayContainerText = task.split(" (")[0]; 
+        if (displayContainerText.length > 18) {
+            displayContainerText = displayContainerText.substring(0, 15) + "...";
+        }
+        
+        ctx.fillText(displayContainerText, radius - 55, 5);
+        ctx.restore();
+    });
+
+    ctx.beginPath();
+    ctx.arc(center, center, 42, 0, 2 * Math.PI);
+    ctx.fillStyle = "white";
+    ctx.fill();
+}
+
+drawWheel();
+
+function spin() {
+    if (isSpinning) return;
+    isSpinning = true;
+    document.getElementById("result").innerText = "⏳ Çark çılgınca dönüyor...";
+    
+    // Çark dönerken bilgi kutusunun opasitesini düşürerek geçiş efekti veriyoruz
+    document.getElementById("info-box").style.opacity = "0.3";
+
+    let randomSpin, finalRotation, targetIndex;
+    
+    do {
+        randomSpin = Math.random() * 2 * Math.PI;
+        const spins = 5 * 2 * Math.PI;
+        finalRotation = rotation + spins + randomSpin;
+        
+        const normalizedRotation = finalRotation % (2 * Math.PI);
+        let angleToTarget = (1.5 * Math.PI - normalizedRotation) % (2 * Math.PI);
+        if (angleToTarget < 0) angleToTarget += 2 * Math.PI;
+        targetIndex = Math.floor(angleToTarget / sliceAngle) % tasks.length;
+        
+    } while (targetIndex === lastSelectedIndex);
+
+    lastSelectedIndex = targetIndex;
+
+    const duration = 4000;
+    const start = performance.now();
+    const baseRotation = rotation;
+
+    function animate(now) {
+        const elapsed = now - start;
+        const progress = Math.min(elapsed / duration, 1);
+        const easeOut = 1 - Math.pow(1 - progress, 4);
+
+        rotation = baseRotation + (finalRotation - baseRotation) * easeOut;
+        drawWheel(rotation);
+
+        if (progress < 1) {
+            requestAnimationFrame(animate);
+        } else {
+            isSpinning = false;
+            determineResult();
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+function determineResult() {
+    document.getElementById("result").innerHTML =
+        `🎯 Şansına Çıkan Görev:<br><span style="color:#feca57; font-size: 24px;">${tasks[lastSelectedIndex]}</span>`;
+        
+    // Çark durduğunda rastgele yeni bir farkındalık bilgisini kutuya basıyoruz
+    const randomFactIndex = Math.floor(Math.random() * awarenessFacts.length);
+    document.getElementById("info-content").innerText = awarenessFacts[randomFactIndex];
+    document.getElementById("info-box").style.opacity = "1";
+}
+</script>
+
+</body>
+</html>
